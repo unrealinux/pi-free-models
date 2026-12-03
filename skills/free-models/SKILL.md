@@ -30,12 +30,19 @@ node scripts/free-models.mjs probe deepseek-v4.1-flash-free --provider zen
 # One-shot chat. stdout is the answer; stderr is warnings/thinking.
 node scripts/free-models.mjs chat --model zen:deepseek-v4.1-flash-free --prompt "Explain QUIC in one sentence" --json
 node scripts/free-models.mjs chat --model kilo:nvidia/nemotron-3.5-lightning:free --prompt "hi"
+
+# Vision. Check `list` for models whose input column says text+img.
+node scripts/free-models.mjs chat --model kilo:nvidia/nemotron-3.5-super-vl:free \
+  --prompt "Describe this image" --image ./photo.png --json
 ```
+
+`--image` can be repeated for multiple images in one message.
 
 ## Options
 
 | Option | Meaning |
 |---|---|
+| `--image <path>` | Attach an image (repeatable). PNG, JPEG, WebP, GIF, BMP; max 20 MB each |
 | `--thinking <level>` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (default `medium`) |
 | `--max-tokens <n>` | Override the generation ceiling |
 | `--session <name>` | Quota window. Reuse one name for a conversation; use a new name for a fresh window |
@@ -63,7 +70,7 @@ If `node` is too old, run the same script with `bun`.
 ## Choosing a model
 
 - Long context or long output: `kilo:scaledown/toolcall:free`, `kilo:baidu/ernie-5.5-flash-preview:free`
-- Vision: `kilo:nvidia/nemotron-3.5-super-vl:free`, `kilo:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`
+- Vision: `kilo:nvidia/nemotron-3.5-super-vl:free`, `kilo:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` (pass `--image`)
 - Strong reasoning: `zen:deepseek-v4.1-flash-free`, `kilo:nvidia/nemotron-3-ultra-550b-a55b:free`
 - Fast and small: `kilo:liquid/lfm-3-1.7b:free`, `kilo:nvidia/nemotron-3.5-lightning:free`
 - Unknown provider support: `kilo:openrouter/free` or `kilo:kilo-auto/free`

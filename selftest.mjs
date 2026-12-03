@@ -4,10 +4,13 @@
  *
  * 用法：npm run selftest（= node --experimental-strip-types selftest.mjs）
  */
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCatalog, buildKiloCatalog, parseListing } from "./catalog.ts";
-import { budgetFor, effortPatchFor, normalizeLevel, thinkingLevelMapFor } from "./effort.ts";
-import { isRoutable, probeModel, probeRoundLocked, retryAfterMs, STATE, throttleBackoffMs } from "./probe.ts";
+import { budgetFor, effortForLevel, effortPatchFor, normalizeLevel, thinkingLevelMapFor } from "./effort.ts";
+import { isRoutable, probeCatalog, probeModel, probeRoundLocked, retryAfterMs, STATE, throttleBackoffMs } from "./probe.ts";
+import { imagePartFor } from "./image.ts";
 import {
 	applyFingerprint,
 	canonicalizeSession,
@@ -56,6 +59,32 @@ check("headers 不带 v1 专用头", !("x-opencode-request" in zenHeaders(sessio
 
 // --- 指纹门禁 v2 ----------------------------------------------------------
 
+// 图片：编码成 chat 的 image_url data URL；坏输入在本地就拒绝。
+const imageDir = mkdtempSync(join(tmpdir(), "free-models-image-"));
+const pngPath = join(imageDir, "dot.png");
+const pngBytes = Buffer.from("89504e470d0a1a0a", "hex");
+writeFileSync(pngPath, pngBytes);
+const part = imagePartFor(pngPath);
+check("图片编码成 image_url", part.type === "image_url");
+check("data URL 带正确 mime", part.image_url.url.startsWith("data:image/png;base64,"));
+check("base64 可还原原字节", Buffer.from(part.image_url.url.split(",")[1], "base64").equals(pngBytes));
+let rejectedType = false;
+try {
+	imagePartFor(join(imageDir, "note.txt"));
+} catch {
+	rejectedType = true;
+}
+check("不支持的扩展名被拒绝", rejectedType);
+writeFileSync(join(imageDir, "empty.png"), "");
+let rejectedEmpty = false;
+try {
+	imagePartFor(join(imageDir, "empty.png"));
+} catch {
+	rejectedEmpty = true;
+}
+check("空文件被拒绝", rejectedEmpty);
+
+// 指纹门禁：Pi 的 find 顶替 glob 槽位，且响应侧能还原。
 const body = {
 	model: "glm-5.3-flash-free",
 	messages: [
@@ -251,8 +280,6 @@ console.log(`\n${failures === 0 ? "全部通过" : `${failures} 项失败`} · z
 process.exit(failures === 0 ? 0 : 1);
 
 // --- 适配器：CLI 依赖的两个函数 -------------------------------------------
-import { effortForLevel } from "./effort.ts";
-import { probeCatalog } from "./probe.ts";
 
 check("effortForLevel 在无菜单时不发 effort", effortForLevel("high", undefined) === undefined);
 check("effortForLevel 把 off 映射到 disabled", effortForLevel("off", ["disabled", "low", "high"]) === "disabled");

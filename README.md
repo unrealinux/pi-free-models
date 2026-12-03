@@ -46,7 +46,14 @@ node skills/free-models/scripts/free-models.mjs probe --provider zen --json
 node skills/free-models/scripts/free-models.mjs chat \
   --model zen:deepseek-v4.1-flash-free \
   --prompt "用一句话解释 QUIC" --json
+
+# 图片输入：模型需支持视觉（list 的 input 列显示 text+img）
+node skills/free-models/scripts/free-models.mjs chat \
+  --model kilo:nvidia/nemotron-3.5-super-vl:free \
+  --prompt "描述这张图" --image ./photo.png --json
 ```
+
+`--image` 可重复，支持 png/jpg/jpeg/webp/gif/bmp，单张上限 20 MB。
 
 - **Pi**：`pi.skills` 已指向 `./skills`，装好后可用 `/skill:free-models`。
 - **其他 agent**：把 `skills/free-models/` 整个目录放进 `~/.agents/skills/` 或项目的 `.agents/skills/`。目录自带 bundle，不依赖仓库其他文件。

@@ -559,6 +559,32 @@ function normalizeLevel(value) {
   return known.includes(lower) ? lower : undefined;
 }
 
+// image.ts
+import { readFileSync, statSync } from "node:fs";
+import { extname } from "node:path";
+var MIME = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".bmp": "image/bmp"
+};
+var MAX_BYTES = 20 * 1024 * 1024;
+function imagePartFor(path) {
+  const mime = MIME[extname(path).toLowerCase()];
+  if (mime === undefined) {
+    throw new Error(`unsupported image type: ${path} (use png, jpg, jpeg, webp, gif, or bmp)`);
+  }
+  const size = statSync(path).size;
+  if (size === 0)
+    throw new Error(`image is empty: ${path}`);
+  if (size > MAX_BYTES)
+    throw new Error(`image is larger than 20 MB: ${path}`);
+  const data = readFileSync(path).toString("base64");
+  return { type: "image_url", image_url: { url: `data:${mime};base64,${data}` } };
+}
+
 // probe.ts
 var STATE = {
   available: "available",
@@ -699,11 +725,11 @@ function stateOfStatus(status, body) {
 }
 
 // snapshot.ts
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync as readFileSync2, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 function loadSnapshot(path) {
   try {
-    const saved = JSON.parse(readFileSync(path, "utf8"));
+    const saved = JSON.parse(readFileSync2(path, "utf8"));
     return {
       zen: Array.isArray(saved.zen) ? saved.zen : [],
       kilo: Array.isArray(saved.kilo) ? saved.kilo : [],
@@ -722,6 +748,11 @@ function saveSnapshot(path, snapshot) {
 }
 
 // cli.ts
+function argList(value) {
+  if (value === undefined || typeof value === "boolean")
+    return [];
+  return Array.isArray(value) ? value : [value];
+}
 var CACHE = process.env.FREE_MODELS_CACHE ?? join(homedir(), ".cache", "free-models", "catalog.json");
 var TIMEOUT_MS = Number(process.env.FREE_MODELS_TIMEOUT_MS ?? 20000);
 function readCache() {
@@ -907,8 +938,11 @@ function findEntry(provider, id, data) {
 async function commandChat(args) {
   const rawModel = String(args.model ?? "");
   const prompt = String(args.prompt ?? "");
-  if (rawModel === "" || prompt === "")
-    throw new Error("chat needs --model and --prompt");
+  const images = argList(args.image);
+  if (rawModel === "")
+    throw new Error("chat needs --model");
+  if (prompt === "" && images.length === 0)
+    throw new Error("chat needs --prompt or --image");
   const { provider, id } = splitModel(rawModel, args.provider ? String(args.provider) : undefined);
   let entry;
   try {
@@ -920,6 +954,10 @@ async function commandChat(args) {
   if (entry === undefined)
     process.stderr.write(`warning: ${id} not in current listing; using conservative defaults
 `);
+  if (images.length > 0 && entry !== undefined && !entry.vision) {
+    process.stderr.write(`warning: ${id} is not listed as vision-capable; the image may be ignored or rejected
+`);
+  }
   const thinking = args.thinking === undefined ? "medium" : String(args.thinking);
   await chat({
     provider,
@@ -927,6 +965,7 @@ async function commandChat(args) {
     entry,
     prompt,
     system: args.system === undefined ? undefined : String(args.system),
+    images,
     thinking,
     maxTokens: args["max-tokens"] === undefined ? undefined : Number(args["max-tokens"]),
     session: String(args.session ?? "default"),
@@ -946,7 +985,11 @@ async function chat(options) {
   const messages = [];
   if (options.system !== undefined && options.system !== "")
     messages.push({ role: "system", content: options.system });
-  messages.push({ role: "user", content: options.prompt });
+  const userContent = options.images.length > 0 ? [
+    ...options.prompt === "" ? [] : [{ type: "text", text: options.prompt }],
+    ...options.images.map((path) => imagePartFor(path))
+  ] : options.prompt;
+  messages.push({ role: "user", content: userContent });
   const body = {
     model: options.id,
     messages,
@@ -1067,6 +1110,7 @@ function usage() {
 
 chat 选项:
   --system <text>        系统提示
+  --image <path>         附带图片（可重复；png/jpg/jpeg/webp/gif/bmp，≤20 MB）
   --thinking <level>     off|minimal|low|medium|high|xhigh|max（默认 medium）
   --max-tokens <n>       覆盖生成上限
   --session <name>       配额窗口（同一 name 共用上游 session，默认 default）
@@ -1077,6 +1121,8 @@ chat 选项:
   free-models list
   free-models chat --model zen:deepseek-v4.1-flash-free --prompt "用一句话解释 QUIC"
   free-models chat --model kilo:nvidia/nemotron-3.5-lightning:free --prompt "hi" --json
+  free-models chat --model kilo:nvidia/nemotron-3.5-super-vl:free \\
+    --prompt "描述这张图" --image ./photo.png
 `;
 }
 async function main() {
@@ -1088,6 +1134,7 @@ async function main() {
   const command = argv.shift();
   const rest = [];
   const args = {};
+  const repeatable = new Set(["image"]);
   for (let i = 0;i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith("--")) {
@@ -1097,7 +1144,12 @@ async function main() {
     const key = token.slice(2);
     const next = argv[i + 1];
     if (next !== undefined && !next.startsWith("--")) {
-      args[key] = next;
+      if (repeatable.has(key)) {
+        const list = argList(args[key]);
+        args[key] = [...list, next];
+      } else {
+        args[key] = next;
+      }
       i += 1;
     } else {
       args[key] = true;
