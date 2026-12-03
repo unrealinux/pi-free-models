@@ -249,3 +249,12 @@ check("快照保留判决", Object.keys(back?.verdicts ?? {}).length === Object.
 
 console.log(`\n${failures === 0 ? "全部通过" : `${failures} 项失败`} · zen ${available}/${liveCatalog.length} 可用 · kilo ${liveKilo.length} 个免费模型`);
 process.exit(failures === 0 ? 0 : 1);
+
+// --- 适配器：CLI 依赖的两个函数 -------------------------------------------
+import { effortForLevel } from "./effort.ts";
+import { probeCatalog } from "./probe.ts";
+
+check("effortForLevel 在无菜单时不发 effort", effortForLevel("high", undefined) === undefined);
+check("effortForLevel 把 off 映射到 disabled", effortForLevel("off", ["disabled", "low", "high"]) === "disabled");
+check("effortForLevel 菜单外档位夹到最近的档", effortForLevel("medium", ["low", "high"]) === "high");
+check("probeCatalog 是函数", typeof probeCatalog === "function");

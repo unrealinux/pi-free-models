@@ -224,3 +224,25 @@ function stateOfStatus(status: number | undefined, body: string): ProbeState {
 export function isRoutable(state: ProbeState): boolean {
 	return state === STATE.available || state === STATE.unknown || state === STATE.throttled || state === STATE.regionBlocked;
 }
+
+/** 批量探测：固定并发跑 probeModel，逐条回调（CLI 的刷新用）。 */
+export async function probeCatalog(
+	models: Array<{ id: string }>,
+	options: { signal?: AbortSignal; timeoutMs?: number } = {},
+	onResult: (id: string, result: ProbeResult) => void = () => {},
+	concurrency = 2,
+): Promise<Record<string, ProbeResult>> {
+	const results: Record<string, ProbeResult> = {};
+	let cursor = 0;
+	const workers = Array.from({ length: Math.max(1, Math.min(concurrency, models.length)) }, async () => {
+		while (cursor < models.length) {
+			const index = cursor++;
+			const model = models[index];
+			const result = await probeModel(model.id, options);
+			results[model.id] = result;
+			onResult(model.id, result);
+		}
+	});
+	await Promise.all(workers);
+	return results;
+}

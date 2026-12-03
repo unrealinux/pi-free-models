@@ -4,13 +4,20 @@
   "version": "1.0.0",
   "type": "module",
   "description": "免登录、免注册、免 API Key 的免费模型通道（Zen 免密通道 + Kilo 免费池），移植自 dsh-our-free-model",
+  "bin": {
+    "free-models": "./skills/free-models/scripts/free-models.mjs"
+  },
   "pi": {
     "extensions": [
       "./index.ts"
+    ],
+    "skills": [
+      "./skills"
     ]
   },
   "scripts": {
-    "selftest": "node --experimental-strip-types selftest.mjs"
+    "selftest": "node --experimental-strip-types selftest.mjs",
+    "build:skill": "bun build cli.ts --target node --outfile skills/free-models/scripts/free-models.mjs"
   },
   "engines": {
     "node": ">=22.6.0"

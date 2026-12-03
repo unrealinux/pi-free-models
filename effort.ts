@@ -173,3 +173,25 @@ export function thinkingLevelMapFor(entry: EffortCapable | undefined): Record<st
 	if (!entry.efforts.includes("disabled")) map.off = null;
 	return map;
 }
+
+/** 我们的 CLI 需要「等级 → wire 拼写」这一个值；菜单外的档位夹到最近可用档。 */
+export function effortForLevel(
+	level: ThinkingLevel | undefined,
+	efforts: string[] | undefined,
+): string | undefined {
+	const map = thinkingLevelMapFor({ efforts }) as Record<string, string | null> | undefined;
+	if (map === undefined) return undefined;
+	const levels: ThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+	if (level === undefined || level === "off") return typeof map.off === "string" ? map.off : undefined;
+	const start = levels.indexOf(level);
+	if (start < 0) return undefined;
+	for (let i = start; i < levels.length; i += 1) {
+		const mapped = map[levels[i]];
+		if (typeof mapped === "string") return mapped;
+	}
+	for (let i = start - 1; i >= 0; i -= 1) {
+		const mapped = map[levels[i]];
+		if (typeof mapped === "string") return mapped;
+	}
+	return undefined;
+}

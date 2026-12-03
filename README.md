@@ -33,6 +33,27 @@ pi -e ./index.ts --model zen-free/big-pickle -p "你好"
 /free-models reprobe   # 强制重探一轮（暂停窗口内也能用）
 ```
 
+## 通用 CLI 与 skill（不依赖 Pi）
+
+同一套逻辑也打包成了一个单文件 CLI，任何能跑 shell 的 agent 都能用：
+
+```bash
+node skills/free-models/scripts/free-models.mjs list
+node skills/free-models/scripts/free-models.mjs list --provider kilo --json
+
+node skills/free-models/scripts/free-models.mjs probe --provider zen --json
+
+node skills/free-models/scripts/free-models.mjs chat \
+  --model zen:deepseek-v4.1-flash-free \
+  --prompt "用一句话解释 QUIC" --json
+```
+
+- **Pi**：`pi.skills` 已指向 `./skills`，装好后可用 `/skill:free-models`。
+- **其他 agent**：把 `skills/free-models/` 整个目录放进 `~/.agents/skills/` 或项目的 `.agents/skills/`。目录自带 bundle，不依赖仓库其他文件。
+- **改 CLI 后重新打包**：`npm run build:skill`（需要 bun）。
+
+CLI 只讲 chat wire；Zen 的 `muse-spark`（responses）和 `union-alpha`（messages）会被拒绝，换一个 chat 模型即可。它不是“让 agent 跑在免费模型上”，而是把免费模型当成一个可调用的工具。
+
 ## 免费通道的真实状态
 
 **很挤。** 免费池会整体限流（实测 429 `FreeUsageLimitError`，retry-after 数小时），这时所有 zen 模型都答不上来；也会出现单个模型 503 / 空流 / 区域拒绝。这不是实现问题，是免费池本身的状态——所以「探测 → 只把真能答的放进 picker」才是这个项目的核心，而不是装饰。限流期间模型仍然留在 picker 里，窗口恢复后不用重新配置。

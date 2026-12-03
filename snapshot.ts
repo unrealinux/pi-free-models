@@ -9,7 +9,8 @@
  *
  * @module snapshot
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 export interface Snapshot {
 	zen: unknown[];
@@ -40,6 +41,7 @@ export function loadSnapshot(path: string): Snapshot | undefined {
 
 export function saveSnapshot(path: string, snapshot: Snapshot): void {
 	try {
+		mkdirSync(dirname(path), { recursive: true });
 		writeFileSync(path, JSON.stringify({ ...snapshot, at: Date.now() }));
 	} catch {
 		// 只读环境下不影响本次会话。
