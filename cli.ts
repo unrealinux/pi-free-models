@@ -23,8 +23,8 @@ import { probeCatalog, STATE, type ProbeState } from "./probe.ts";
 import { loadSnapshot, saveSnapshot } from "./snapshot.ts";
 import {
 	applyFingerprint,
+	fingerprintStyle,
 	baseModelId,
-	mintRequestId,
 	sessionForConversation,
 	wireFor,
 	ZEN_BASE,
@@ -61,7 +61,7 @@ function writeCache(cache: Cache): void {
 
 async function fetchZen(): Promise<CatalogEntry[]> {
 	const response = await fetch(`${ZEN_BASE}/zen/v1/models`, {
-		headers: { ...zenHeaders(sessionForConversation("cli:listing"), mintRequestId()), accept: "application/json" },
+		headers: { ...zenHeaders(sessionForConversation("cli:listing")), accept: "application/json" },
 		signal: AbortSignal.timeout(TIMEOUT_MS),
 	});
 	if (!response.ok) throw new Error(`zen listing HTTP ${response.status}`);
@@ -333,14 +333,14 @@ async function chat(options: ChatOptions): Promise<void> {
 	if (options.provider === "zen") {
 		const wire = wireFor(options.id);
 		if (wire !== "chat") throw new Error(`${options.id} uses the ${wire} wire; this CLI currently speaks chat only`);
-		applyFingerprint(body, "chat");
+		applyFingerprint(body, fingerprintStyle(wire));
 	}
 	const session = sessionForConversation(`cli:${options.session}`);
 	const headers: Record<string, string> = {
 		"content-type": "application/json",
 		accept: "text/event-stream",
 	};
-	if (options.provider === "zen") Object.assign(headers, zenHeaders(session, mintRequestId()));
+	if (options.provider === "zen") Object.assign(headers, zenHeaders(session));
 	else headers["user-agent"] = "pi-free-models";
 	const url = options.provider === "zen" ? `${ZEN_BASE}/zen/v1/chat/completions` : `${KILO_BASE}/chat/completions`;
 	const response = await fetch(url, {
